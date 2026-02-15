@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import com.sky.result.PageResult;
 import com.sky.dto.EmployeePageQueryDTO;
-
+import org.springframework.web.bind.annotation.PutMapping;
 /**
  * 员工管理
  */
@@ -97,4 +97,32 @@ public class EmployeeController {
         
     }
 
+    // 更新员工状态
+    @PostMapping("/status/{status}")
+    public Result<Employee> updateStatus(@PathVariable Integer status, Long id) {
+        log.info("更新员工状态：{}，{}", status, id);
+        employeeService.updateStatus(status, id);
+        return Result.success();
+    }
+
+    // 根据id查询员工
+    @GetMapping("/{id}")
+    public Result<Employee> getById(@PathVariable Long id) {
+        log.info("根据id查询员工：{}", id);
+        Employee employee = employeeService.getById(id);
+        
+
+        if (employee == null) {
+            return Result.error("员工不存在");
+        }
+        employee.setPassword("123456");
+        return Result.success(employee);
+    }
+    
+    // 编辑员工信息
+    @PutMapping
+    public Result<Void> update_usermessage(@RequestBody EmployeeDTO employeeDTO) {
+        employeeService.update_usermessage(employeeDTO);
+        return Result.success();
+    }
 }

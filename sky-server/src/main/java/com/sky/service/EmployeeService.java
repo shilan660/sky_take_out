@@ -34,4 +34,13 @@ public interface EmployeeService {
 
 
     public PageResult page(EmployeePageQueryDTO employeePageQueryDTO);
+
+    // 更新员工状态
+    void updateStatus(Integer status, Long id);
+
+    // 根据id查询员工
+    Employee getById(Long id);
+
+    // 更新员工信息
+    void update_usermessage(EmployeeDTO employeeDTO);
 }

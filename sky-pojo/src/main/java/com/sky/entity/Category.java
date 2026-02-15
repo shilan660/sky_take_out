@@ -23,7 +23,7 @@ public class Category implements Serializable {
     //分类名称
     private String name;
 
-    //顺序
+    //顺序1
     private Integer sort;
 
     //分类状态 0标识禁用 1表示启用

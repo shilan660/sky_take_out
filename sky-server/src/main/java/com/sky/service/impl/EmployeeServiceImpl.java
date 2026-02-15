@@ -13,8 +13,6 @@ import com.sky.service.EmployeeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.DigestUtils;
-import org.springframework.util.ObjectUtils;
-import org.apache.ibatis.annotations.Select;
 import org.springframework.beans.BeanUtils;
 import com.sky.dto.EmployeeDTO;
 import com.sky.constant.PasswordConstant;
@@ -22,11 +20,6 @@ import java.time.LocalDateTime;
 import com.sky.context.BaseContext;
 import com.sky.dto.EmployeePageQueryDTO;
 import com.sky.result.PageResult;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-
 @Service
 public class EmployeeServiceImpl implements EmployeeService {
 
@@ -110,8 +103,30 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     }
 
+    // 更新员工状态
+    @Override
+    public void updateStatus(Integer status, Long id) {
+        Employee employee = new Employee();
+        employee.setStatus(status);
+        employee.setId(id);
+        employeeMapper.update(employee);
+    }
 
+    // 根据id查询员工
+    @Override
+    public Employee getById(Long id) {
+        return employeeMapper.selectById(id);
+    }
 
+    // 编辑员工信息
+    @Override
+    public void update_usermessage(EmployeeDTO employeeDTO) {
+        Employee employee = new Employee();
+        BeanUtils.copyProperties(employeeDTO, employee);
+        employee.setUpdateTime(LocalDateTime.now());
+        employee.setUpdateUser(BaseContext.getCurrentId());
+        employeeMapper.update(employee);
+    }
 
 
 
