@@ -69,7 +69,7 @@ public class EmployeeServiceImpl implements EmployeeService {
      * @param employee
      */
     @Override
-    public void save(EmployeeDTO employeeDTO) {
+    public Employee save(EmployeeDTO employeeDTO) {
         Employee employee = new Employee();
         BeanUtils.copyProperties(employeeDTO, employee);
         // 设置账号状态为启用
@@ -77,16 +77,9 @@ public class EmployeeServiceImpl implements EmployeeService {
         // 设置默认密码
         employee.setPassword(DigestUtils.md5DigestAsHex(PasswordConstant.DEFAULT_PASSWORD.getBytes()));
         // 设置记录创建时间和修改时间
-        employee.setCreateTime(LocalDateTime.now());
-        employee.setUpdateTime(LocalDateTime.now());
-        // 设置记录创建人和修改人
-        // employee.setCreateUser(employeeDTO.getId());
-        // employee.setUpdateUser(employeeDTO.getId());
-        // TODO 后期需要根据实际情况，从登录用户中获取当前登录用户的id
-        employee.setCreateUser(BaseContext.getCurrentId());
-        employee.setUpdateUser(BaseContext.getCurrentId());
         // 新增员工
         employeeMapper.insert(employee);
+        return employee;
     }
      /**
      * 分页查询员工
@@ -123,8 +116,6 @@ public class EmployeeServiceImpl implements EmployeeService {
     public void update_usermessage(EmployeeDTO employeeDTO) {
         Employee employee = new Employee();
         BeanUtils.copyProperties(employeeDTO, employee);
-        employee.setUpdateTime(LocalDateTime.now());
-        employee.setUpdateUser(BaseContext.getCurrentId());
         employeeMapper.update(employee);
     }
 

@@ -83,9 +83,9 @@ public class EmployeeController {
      * @return
      */
     @PostMapping
-    public Result<EmployeeDTO> save(@RequestBody EmployeeDTO employeeDTO) {
-        employeeService.save(employeeDTO);
-        return Result.success(employeeDTO);
+    public Result<Employee> save(@RequestBody EmployeeDTO employeeDTO) {
+        Employee employee = employeeService.save(employeeDTO);
+        return Result.success(employee);
     }
     
     // 分页查询

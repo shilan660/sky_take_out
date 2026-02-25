@@ -26,4 +26,12 @@ public interface CategoryService {
 
     // 根据类型查询分类
     List<Category> list(Integer type);
+
+//    获取分类名称
+    String getNameById(Long id);
+
+//    查询全部分类
+     List<Category> selectAllCategory();
+
+
 }
