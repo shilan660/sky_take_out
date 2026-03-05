@@ -46,7 +46,7 @@
         SELECT 
         d.*
         FROM dish d
-        WHERE category_id = #{categoryId} AND status = #{StatusConstant.ENABLE}
+        WHERE category_id = #{categoryId} AND status = 1
     </select>
     
     <!-- 修改菜品 -->
