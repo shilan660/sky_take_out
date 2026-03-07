@@ -28,4 +28,7 @@ public interface ShoppingCartMapper {
 //    清空购物车
     @Delete("delete from shopping_cart where user_id = #{userId}")
     void cleanAllGoods(ShoppingCart shoppingCart);
+
+//    批量插入购物车
+    void insertBatch(List<ShoppingCart> shoppingCartList);
 }

@@ -39,6 +39,7 @@ public class UserServicelmpl implements UserService {
             userMapper.insert(newuser);
             return newuser;
         }
+//       TODO 这里需要获取用户信息(username等),需要定义新接口保存前端返回信息,前端需要在获取信息之后调用接口,实现保存用户信息的操作
         return user;
     }
 

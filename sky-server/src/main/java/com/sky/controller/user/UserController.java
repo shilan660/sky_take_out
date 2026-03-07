@@ -8,6 +8,7 @@ import com.sky.result.Result;
 import com.sky.service.UserService;
 import com.sky.utils.JwtUtil;
 import com.sky.vo.UserLoginVO;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,6 +20,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/user/user")
+@Slf4j
 public class UserController {
     @Autowired
     private UserService userService;
@@ -41,6 +43,9 @@ public class UserController {
         userLoginVO.setId(user.getId());
         userLoginVO.setOpenid(user.getOpenid());
         userLoginVO.setToken(token);
+        log.info("token:{}",token);
+
+
         return Result.success(userLoginVO);
     }
 

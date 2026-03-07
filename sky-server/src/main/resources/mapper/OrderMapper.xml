@@ -25,6 +25,9 @@
             <if test="rejectionReason != null and rejectionReason!='' ">
                 rejection_reason=#{rejectionReason},
             </if>
+            <if test="cancelReason != null and cancelReason!='' ">
+                cancel_reason=#{cancelReason},
+            </if>
             <if test="cancelTime != null">
                 cancel_time=#{cancelTime},
             </if>
@@ -47,4 +50,48 @@
         where id = #{id}
     </update>
 
+<!--    用户历史订单查询-->
+    <select id="pageQuery" parameterType="com.sky.dto.OrdersPageQueryDTO" resultType="com.sky.vo.OrderDetailVO">
+        select * from orders
+        <where>
+            <if test="beginTime != null">
+                and order_time <![CDATA[ >= ]]> #{beginTime}
+            </if>
+            <if test="endTime != null">
+                and order_time <![CDATA[ <= ]]> #{endTime}
+            </if>
+            <if test="number != null">
+                and number = #{number}
+            </if>
+            <if test="phone != null">
+                and phone = #{phone}
+            </if>
+            <if test="status != null">
+                and status = #{status}
+            </if>
+        </where>
+
+    </select>
+
+    <!--    管理端订单查询-->
+    <select id="conditionSearch" parameterType="com.sky.dto.OrdersPageQueryDTO" resultType="com.sky.entity.Orders">
+        select * from orders
+        <where>
+        <if test="beginTime != null">
+            and order_time <![CDATA[ >= ]]> #{beginTime}
+        </if>
+        <if test="endTime != null">
+            and order_time <![CDATA[ <= ]]> #{endTime}
+        </if>
+        <if test="number != null">
+            and number = #{number}
+        </if>
+        <if test="phone != null">
+            and phone = #{phone}
+        </if>
+        <if test="status != null">
+            and status = #{status}
+        </if>
+        </where>
+    </select>
 </mapper>

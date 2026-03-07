@@ -1,24 +1,35 @@
 package com.sky.service.impl;
 
+import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
+import com.github.pagehelper.Page;
+import com.github.pagehelper.PageHelper;
 import com.sky.context.BaseContext;
-import com.sky.dto.OrdersPaymentDTO;
-import com.sky.dto.OrdersSubmitDTO;
+import com.sky.dto.*;
 import com.sky.entity.*;
 import com.sky.exception.OrderBusinessException;
 import com.sky.mapper.AddressBookMapper;
 import com.sky.mapper.OrderMapper;
 import com.sky.mapper.ShoppingCartMapper;
 import com.sky.mapper.UserMapper;
+import com.sky.result.PageResult;
 import com.sky.service.OrderService;
+import com.sky.vo.OrderDetailVO;
 import com.sky.vo.OrderPaymentVO;
+import com.sky.vo.OrderStatisticsVO;
 import com.sky.vo.OrderSubmitVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
+import java.awt.*;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -27,14 +38,76 @@ public class OrderServicelmpl implements OrderService {
     private final AddressBookMapper addressBookMapper;
     private final ShoppingCartMapper shoppingCartMapper;
     private final UserMapper userMapper;
-//    用户下单
+    @Value("${sky.shop.address}")
+    private String shopAddress;
+    private static final double EARTH_RADIUS = 6378137.0; // 米
+
+    @Value("${sky.baidu.ak}")
+    private String baiduAk;
+
+//    获取经纬度
+
+    private Point_distance getPointByAddress(String address) {
+        String url = "https://api.map.baidu.com/geocoding/v3/?address={address}&output=json&ak={ak}";
+        RestTemplate restTemplate = new RestTemplate();
+
+        Map<String, String> params = new HashMap<>();
+        params.put("address", address);
+        params.put("ak", baiduAk);
+
+        String json = restTemplate.getForObject(url, String.class, params);
+
+        JSONObject obj = JSON.parseObject(json);
+        Integer status = obj.getInteger("status");
+        if (status == null || status != 0) {
+            throw new OrderBusinessException("地址解析失败: " + address);
+        }
+
+        JSONObject location = obj.getJSONObject("result").getJSONObject("location");
+        double lng = location.getDoubleValue("lng");
+        double lat = location.getDoubleValue("lat");
+        return new Point_distance((int) (lng * 1E6), (int) (lat * 1E6));
+    }
+//计算距离
+    private double getDistance(Point_distance p1, Point_distance p2) {
+        double lat1 = Math.toRadians(p1.getLat());
+        double lat2 = Math.toRadians(p2.getLat());
+        double a = lat1 - lat2;
+        double b = Math.toRadians(p1.getLng() - p2.getLng());
+        double s = 2 * Math.asin(Math.sqrt(
+                Math.pow(Math.sin(a / 2), 2) +
+                        Math.cos(lat1) * Math.cos(lat2) * Math.pow(Math.sin(b / 2), 2)
+        ));
+        return s * EARTH_RADIUS;
+    }
+
+
+    //    用户下单
     @Override
     public OrderSubmitVO submit(OrdersSubmitDTO ordersSubmitDTO) {
         Long userId = BaseContext.getCurrentId();
 //        向订单表插入一条数据
         Orders orders = new Orders();
         AddressBook addressBook = addressBookMapper.getById(ordersSubmitDTO.getAddressBookId());
-        BeanUtils.copyProperties(ordersSubmitDTO,orders);
+        String stress = addressBook.getProvinceName() + addressBook.getCityName() + addressBook.getDistrictName();
+        String userAddress =
+                addressBook.getProvinceName()
+                        + addressBook.getCityName()
+                        + addressBook.getDistrictName()
+                        + addressBook.getDetail();
+
+        Point_distance shopPoint = getPointByAddress(shopAddress);
+        Point_distance userPoint = getPointByAddress(userAddress);
+
+        double distance = getDistance(shopPoint, userPoint);
+
+        // 例如 5000 米内可配送
+        if (distance > 5000) {
+            throw new OrderBusinessException("超出配送范围");
+
+        }
+
+        BeanUtils.copyProperties(ordersSubmitDTO, orders);
         orders.setNumber(String.valueOf(System.currentTimeMillis()));
         orders.setStatus(Orders.PENDING_PAYMENT);
         orders.setUserId(userId);
@@ -53,15 +126,17 @@ public class OrderServicelmpl implements OrderService {
         OrderDetail orderDetail = new OrderDetail();
         ShoppingCart shoppingCartSend = new ShoppingCart();
         shoppingCartSend.setUserId(userId);
-        List<ShoppingCart> shoppingCart= shoppingCartMapper.getShoppingCart(shoppingCartSend);
-//        TODO 这里可以升级一下代码,改成xml文件里面遍历,外面用批量插入,现在先不做修改,有需求时可以自行修改
+        List<ShoppingCart> shoppingCart = shoppingCartMapper.getShoppingCart(shoppingCartSend);
+//       这里可以升级一下代码,改成xml文件里面遍历,外面用批量插入,现在先不做修改,有需求时可以自行修改
         for (ShoppingCart cart : shoppingCart) {
-            BeanUtils.copyProperties(cart,orderDetail);
+            BeanUtils.copyProperties(cart, orderDetail);
             orderDetail.setOrderId(orders.getId());
             orderMapper.detailOrderInsert(orderDetail);
         }
         return orderSubmitVO;
     }
+
+    @Override
     public OrderPaymentVO payment(OrdersPaymentDTO ordersPaymentDTO) throws Exception {
         // 当前登录用户id
         Long userId = BaseContext.getCurrentId();
@@ -85,7 +160,8 @@ public class OrderServicelmpl implements OrderService {
         return vo;
     }
 
-//    支付成功，修改订单状态
+    //    支付成功，修改订单状态
+    @Override
     public void paySuccess(String outTradeNo) {
 
         // 根据订单号查询订单
@@ -102,5 +178,129 @@ public class OrderServicelmpl implements OrderService {
         orderMapper.update(orders);
     }
 
+    //    用户查询历史订单信息
+//    TODO 这里很奇怪,我的方法返回的status是完全正确的,但是前端无论status是1,还是6,都显示已取消,初步怀疑是前端问题
+    @Override
+    public PageResult pageQuery(OrdersPageQueryDTO ordersPageQueryDTO) {
+        ordersPageQueryDTO.setUserId(BaseContext.getCurrentId());
+        PageHelper.startPage(ordersPageQueryDTO.getPage(), ordersPageQueryDTO.getPageSize());
+        Page<OrderDetailVO> page = orderMapper.pageQuery(ordersPageQueryDTO);
 
+        for (OrderDetailVO orderDetailVO : page) {
+            orderDetailVO.setOrderDetailList(orderMapper.getOrderDetailList(orderDetailVO.getId()));
+            orderDetailVO.setCheckoutTime(LocalDateTime.now());
+            AddressBook addressBook = addressBookMapper.getById(Long.valueOf(orderDetailVO.getAddressBookId()));
+            orderDetailVO.setAddress(addressBook.getProvinceName() + addressBook.getCityName() + addressBook.getDistrictName());
+        }
+        return new PageResult(page.getTotal(), page.getResult());
+    }
+
+    //    查询订单详情
+    @Override
+    public OrderDetailVO getOrderDetail(Long id) {
+        Orders orders = orderMapper.getById(id);
+        OrderDetailVO orderDetailVO = new OrderDetailVO();
+        BeanUtils.copyProperties(orders, orderDetailVO);
+        orderDetailVO.setOrderDetailList(orderMapper.getOrderDetailList(orderDetailVO.getId()));
+        orderDetailVO.setCheckoutTime(LocalDateTime.now());
+        AddressBook addressBook = addressBookMapper.getById(Long.valueOf(orderDetailVO.getAddressBookId()));
+        orderDetailVO.setAddress(addressBook.getProvinceName() + addressBook.getCityName() + addressBook.getDistrictName());
+        return orderDetailVO;
+    }
+
+    //    取消订单
+    @Override
+    public void cancel(Long id) {
+        Integer status = Orders.CANCELLED;
+        orderMapper.updateStatus(id, String.valueOf(status));
+    }
+
+    //    再来一单
+    @Override
+    public void repetition(Long id) {
+//        购物车中查询订单详情,把订单内物品放回购物车]
+        List<OrderDetail> orderDetailList = orderMapper.getOrderDetailList(id);
+        List<ShoppingCart> shoppingCartList = new ArrayList<>();
+        for (OrderDetail orderDetail : orderDetailList) {
+            ShoppingCart shoppingCart = new ShoppingCart();
+            BeanUtils.copyProperties(orderDetail, shoppingCart);
+            shoppingCart.setUserId(BaseContext.getCurrentId());
+            shoppingCart.setCreateTime(LocalDateTime.now());
+            shoppingCartList.add(shoppingCart);
+        }
+        shoppingCartMapper.insertBatch(shoppingCartList);
+    }
+
+    //     管理员端订单搜索(订单分页查询)
+    @Override
+    public PageResult conditionSearch(OrdersPageQueryDTO ordersPageQueryDTO) {
+        PageHelper.startPage(ordersPageQueryDTO.getPage(), ordersPageQueryDTO.getPageSize());
+        ordersPageQueryDTO.setUserId(BaseContext.getCurrentId());
+        Page<Orders> page = orderMapper.conditionSearch(ordersPageQueryDTO);
+
+
+        return new PageResult(page.getTotal(), page.getResult());
+    }
+
+    //     各个状态的订单数量统计
+    @Override
+    public OrderStatisticsVO statistics() {
+        OrderStatisticsVO orderStatisticsVO = new OrderStatisticsVO();
+        // 待接单数量
+        orderStatisticsVO.setToBeConfirmed(orderMapper.statistics(Orders.TO_BE_CONFIRMED));
+//        待派送数量
+        orderStatisticsVO.setConfirmed(orderMapper.statistics(Orders.CONFIRMED));
+//        派送中数量
+        orderStatisticsVO.setDeliveryInProgress(orderMapper.statistics(Orders.DELIVERY_IN_PROGRESS));
+        return orderStatisticsVO;
+    }
+
+    //    接单
+    @Override
+    public void confirm(OrdersConfirmDTO ordersConfirmDTO) {
+        Orders orders = new Orders();
+        orders.setStatus(Orders.CONFIRMED);
+        orders.setId(Long.valueOf(ordersConfirmDTO.getId()));
+        orderMapper.update(orders);
+    }
+
+    //    拒单
+    @Override
+    public void rejection(OrdersRejectionDTO ordersRejectionDTO) {
+        Orders orders = new Orders();
+        orders.setId(Long.valueOf(ordersRejectionDTO.getId()));
+        orders.setRejectionReason(ordersRejectionDTO.getRejectionReason());
+        orders.setStatus(Orders.CANCELLED);
+        orderMapper.update(orders);
+    }
+
+    //    管理端取消订单
+    @Override
+    public void adminCancel(OrdersCancelDTO ordersCancelDTO) {
+        Orders orders = new Orders();
+        orders.setId(Long.valueOf(ordersCancelDTO.getId()));
+        orders.setStatus(Orders.CANCELLED);
+        orders.setCancelReason(ordersCancelDTO.getCancelReason());
+        orders.setCancelTime(LocalDateTime.now());
+        orderMapper.update(orders);
+    }
+
+    //    派送订单
+    @Override
+    public void delivery(Long id) {
+        Orders orders = new Orders();
+        orders.setId(id);
+        orders.setStatus(Orders.DELIVERY_IN_PROGRESS);
+        orders.setDeliveryTime(LocalDateTime.now());
+        orderMapper.update(orders);
+    }
+
+//    完成订单
+    @Override
+    public void complete(Long id) {
+        Orders orders = new Orders();
+        orders.setId(id);
+        orders.setStatus(Orders.COMPLETED);
+        orderMapper.update(orders);
+    }
 }
