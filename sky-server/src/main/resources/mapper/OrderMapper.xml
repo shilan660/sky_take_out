@@ -25,9 +25,6 @@
             <if test="rejectionReason != null and rejectionReason!='' ">
                 rejection_reason=#{rejectionReason},
             </if>
-            <if test="cancelReason != null and cancelReason!='' ">
-                cancel_reason=#{cancelReason},
-            </if>
             <if test="cancelTime != null">
                 cancel_time=#{cancelTime},
             </if>
@@ -92,6 +89,51 @@
         <if test="status != null">
             and status = #{status}
         </if>
+        </where>
+    </select>
+
+<!--    各个状态的订单数量统计(改为用map)-->
+    <select id="statistics" parameterType="java.util.Map" resultType="java.lang.Integer">
+        select count(*) from orders
+        <where>
+            <if test="status != null">
+                status = #{status}
+            </if>
+            <if test="begin != null">
+                and order_time <![CDATA[ >= ]]> #{begin}
+            </if>
+        </where>
+    </select>
+
+<!--    计算各种东西-->
+    <select id="countByMap" parameterType="java.util.Map" resultType="java.lang.Integer">
+        select ifnull(count(*),0) from orders
+        <where>
+            <if test="status != null">
+                status = #{status}
+            </if>
+            <if test="begin != null">
+                and order_time <![CDATA[ >= ]]> #{begin}
+            </if>
+            <if test="end != null">
+                and order_time <![CDATA[ <= ]]> #{end}
+            </if>
+        </where>
+    </select>
+
+<!--    计算营业额-->
+    <select id="sumByMap" parameterType="java.util.Map" resultType="java.lang.Double">
+        select ifnull(sum(amount),0) from orders
+        <where>
+            <if test="status != null">
+                status = #{status}
+            </if>
+            <if test="begin != null">
+                and order_time <![CDATA[ >= ]]> #{begin}
+            </if>
+            <if test="end != null">
+                and order_time <![CDATA[ <= ]]> #{end}
+            </if>
         </where>
     </select>
 </mapper>

@@ -12,4 +12,6 @@ public interface UserMapper {
 
 //    新增用户
      void insert(User user);
+
+
 }

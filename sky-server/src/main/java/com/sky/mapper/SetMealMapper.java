@@ -11,6 +11,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface SetMealMapper {
@@ -47,4 +48,7 @@ public interface SetMealMapper {
   // 根据分类id查询分类名称
   @Select("select name from category where id = #{id}")
   String getNameById(Long id);
+
+//  根据条件统计套餐数量
+  Integer countByMap(Map map);
 }

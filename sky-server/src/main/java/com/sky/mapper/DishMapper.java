@@ -9,6 +9,7 @@ import com.sky.vo.DishVO;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface DishMapper {
@@ -34,4 +35,7 @@ public interface DishMapper {
   // 修改菜品
   @AutoFill(value = OperationType.UPDATE)
   public void update(Dish dish);
+
+//    根据条件统计菜品数量
+    Integer countByMap(Map<String,Object> map);
 }

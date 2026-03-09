@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.sky.mapper.ReportMapper">
+    <select id="getNowTurnover" parameterType="com.sky.vo.ReportTurnoverVO" resultType="java.lang.Double">
+-- 这里用模糊查询,有需要可以换成详细时间
+-- TODO 这里可以换成动态sql
+        select
+            IFNULL(SUM(amount),0)
+        from orders
+        WHERE order_time like concat(#{date}, '%') and status = #{status}
+    </select>
+
+<!--    获取新增用户-->
+    <select id="getNewUser" parameterType="java.util.Map" resultType="java.lang.Integer">
+        select
+            count(id)
+        from user
+        where create_time <![CDATA[ >= ]]> #{begin}
+        and create_time <![CDATA[ < ]]> #{end}
+    </select>
+
+<!--    获取当天有效订单表-->
+    <select id="getTodayValidOrder" parameterType="java.util.Map" resultType="java.lang.Integer">
+        select ifnull(count(id),0)
+        from orders
+        where order_time <![CDATA[ >= ]]> #{begin}
+          and order_time <![CDATA[ < ]]> #{end}
+          and status = 5
+    </select>
+
+<!--    获取当天所有订单-->
+    <select id="getTodayAllOrder" parameterType="java.util.Map" resultType="java.lang.Integer">
+        select ifnull(count(*),0)
+        from orders
+        where order_time <![CDATA[ >= ]]> #{begin}
+          and order_time <![CDATA[ < ]]> #{end}
+    </select>
+
+<!--    获取当天商品销量-->
+    <select id="getSales" parameterType="java.util.Map" resultType="java.util.Map">
+        select
+            od.name as name, sum(od.number) as number
+        from orders o
+                 left join order_detail od on od.order_id = o.id
+        WHERE o.status = 5
+        GROUP BY od.name
+    </select>
+</mapper>

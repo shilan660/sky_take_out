@@ -4,6 +4,7 @@ import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
+import com.sky.constant.MessageConstant;
 import com.sky.context.BaseContext;
 import com.sky.dto.*;
 import com.sky.entity.*;
@@ -18,13 +19,13 @@ import com.sky.vo.OrderDetailVO;
 import com.sky.vo.OrderPaymentVO;
 import com.sky.vo.OrderStatisticsVO;
 import com.sky.vo.OrderSubmitVO;
+import com.sky.websocket.WebSocketServer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
-import java.awt.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -38,6 +39,7 @@ public class OrderServicelmpl implements OrderService {
     private final AddressBookMapper addressBookMapper;
     private final ShoppingCartMapper shoppingCartMapper;
     private final UserMapper userMapper;
+    private final WebSocketServer webSocketServer;
     @Value("${sky.shop.address}")
     private String shopAddress;
     private static final double EARTH_RADIUS = 6378137.0; // 米
@@ -68,7 +70,8 @@ public class OrderServicelmpl implements OrderService {
         double lat = location.getDoubleValue("lat");
         return new Point_distance((int) (lng * 1E6), (int) (lat * 1E6));
     }
-//计算距离
+
+    //计算距离
     private double getDistance(Point_distance p1, Point_distance p2) {
         double lat1 = Math.toRadians(p1.getLat());
         double lat2 = Math.toRadians(p2.getLat());
@@ -174,7 +177,12 @@ public class OrderServicelmpl implements OrderService {
                 .payStatus(Orders.PAID)
                 .checkoutTime(LocalDateTime.now())
                 .build();
-
+//        向管理端发送消息
+        Map map = new HashMap();
+        map.put("type", 1); // 1表示有新订单,2表示客户催单
+        map.put("orderId", outTradeNo);
+        map.put("content", "订单号" + outTradeNo);
+        webSocketServer.sendToAllClient(JSONObject.toJSONString(map));
         orderMapper.update(orders);
     }
 
@@ -246,12 +254,16 @@ public class OrderServicelmpl implements OrderService {
     @Override
     public OrderStatisticsVO statistics() {
         OrderStatisticsVO orderStatisticsVO = new OrderStatisticsVO();
-        // 待接单数量
-        orderStatisticsVO.setToBeConfirmed(orderMapper.statistics(Orders.TO_BE_CONFIRMED));
+//        待接单数量
+        Map map = new HashMap();
+        map.put("status", Orders.TO_BE_CONFIRMED);
+        orderStatisticsVO.setToBeConfirmed(orderMapper.statistics(map));
 //        待派送数量
-        orderStatisticsVO.setConfirmed(orderMapper.statistics(Orders.CONFIRMED));
+        map.put("status", Orders.CONFIRMED);
+        orderStatisticsVO.setConfirmed(orderMapper.statistics(map));
 //        派送中数量
-        orderStatisticsVO.setDeliveryInProgress(orderMapper.statistics(Orders.DELIVERY_IN_PROGRESS));
+        map.put("status", Orders.DELIVERY_IN_PROGRESS);
+        orderStatisticsVO.setDeliveryInProgress(orderMapper.statistics(map));
         return orderStatisticsVO;
     }
 
@@ -295,12 +307,27 @@ public class OrderServicelmpl implements OrderService {
         orderMapper.update(orders);
     }
 
-//    完成订单
+    //    完成订单
     @Override
     public void complete(Long id) {
         Orders orders = new Orders();
         orders.setId(id);
         orders.setStatus(Orders.COMPLETED);
         orderMapper.update(orders);
+    }
+
+    //    用户催单
+    @Override
+    public void reminder(Long id) {
+//        获取订单号
+        Orders orders = orderMapper.getById(id);
+        if (orders == null) {
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+        Map map = new HashMap();
+        map.put("type",2); // 1表示有新订单,2表示客户催单
+        map.put("orderId",orders.getNumber());
+        map.put("content","客户催单:"+orders.getNumber());
+        webSocketServer.sendToAllClient(JSONObject.toJSONString(map));
     }
 }
