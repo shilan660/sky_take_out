@@ -104,8 +104,6 @@ public class WorkspaceServiceImpl implements WorkspaceService {
         map.put("status", Orders.COMPLETED);
         Integer completedOrders = orderMapper.statistics(map);
 
-
-
         //已取消
         map.put("status", Orders.CANCELLED);
         Integer cancelledOrders = orderMapper.statistics(map);

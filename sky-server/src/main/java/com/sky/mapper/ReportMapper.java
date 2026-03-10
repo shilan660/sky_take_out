@@ -22,4 +22,5 @@ public interface ReportMapper {
     List<Map<String, Object>> getSales(Map<String, Object> map);
 
 
+    void exportBusinessData();
 }
