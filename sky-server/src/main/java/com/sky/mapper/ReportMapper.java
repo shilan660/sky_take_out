@@ -14,7 +14,7 @@ import java.util.List;
 public interface ReportMapper {
 
      List<Double> getTurnover(List<LocalDate> dateList);
-// TODO 这里可以把这个动态sql拆开,语义更清晰
+//  这里可以把这个动态sql拆开,语义更清晰
 //    获取当天新增用户
     List<Integer> getUserNum(List<LocalDate> dateList);
 

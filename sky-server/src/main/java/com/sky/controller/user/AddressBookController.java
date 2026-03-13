@@ -16,7 +16,7 @@ import java.util.List;
 @RequiredArgsConstructor
 @Api(tags = "C端地址簿接口")
 public class AddressBookController {
-//TODO 项目里用注释来描述每个方法的作用,但是最好换成用@ApiOperation来描述
+// 项目里用注释来描述每个方法的作用,但是最好换成用@ApiOperation来描述
     private final AddressBookService addressBookService;
 
     @GetMapping("/list")

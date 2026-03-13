@@ -47,7 +47,7 @@ public interface OrderMapper {
 //    各个状态的订单数量统计(改为用map)
     Integer statistics(Map<String,Object> map);
 
-//    TODO 有需要可以优化为传入Orders对象,然后根据对象内传入条件查询订单,这里先不做修改
+//    有需要可以优化为传入Orders对象,然后根据对象内传入条件查询订单,这里先不做修改
 //    查找超时订单
     @Select("select * from orders where status = #{status} and order_time <= #{timeoutTime}")
     List<Orders> getTimeoutOrders(Integer status, LocalDateTime timeoutTime);

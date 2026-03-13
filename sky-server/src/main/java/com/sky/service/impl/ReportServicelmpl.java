@@ -41,16 +41,6 @@ public class ReportServicelmpl implements ReportService {
             dateList.add(begin_tem);
             begin_tem = begin_tem.plusDays(1);
         }
-//        计算当天营业额
-//        TODO 换成单次查询
-//        for (int i = 0; i < dateList.size(); i++) {
-//            LocalDate date = dateList.get(i);
-//            ReportTurnoverVO reportTurnoverVO = new ReportTurnoverVO();
-//            reportTurnoverVO.setDate(date);
-//            reportTurnoverVO.setStatus(Orders.COMPLETED);
-//            Double turnover = reportMapper.getNowTurnover(reportTurnoverVO);
-//            turnoverList.add(turnover.toString());
-//        }
 
         List<Double> turnoverList = reportMapper.getTurnover(dateList);
 
@@ -80,7 +70,7 @@ public class ReportServicelmpl implements ReportService {
         }
 //        先获取用户总量
 
-//        TODO 换成单次查询 , 获取每天新增用户
+//         换成单次查询 , 获取每天新增用户
         Integer totalUser = reportMapper.getTotalUser(begin);
         List<Integer> newUserList = reportMapper.getUserNum(dateList);
         for (Integer i : newUserList) {

@@ -120,7 +120,7 @@ public class OrderServicelmpl implements OrderService {
         orders.setPhone(addressBook.getPhone());
         orders.setConsignee(addressBook.getConsignee());
         orders.setAddress(stress);
-//        TODO username
+//         username
 
         orderMapper.mainOrderInsert(orders);
         OrderSubmitVO orderSubmitVO = new OrderSubmitVO();
@@ -200,7 +200,7 @@ public class OrderServicelmpl implements OrderService {
     }
 
 //    用户查询历史订单信息
-//    TODO 这里很奇怪,我的方法返回的status是完全正确的,但是前端无论status是1,还是6,都显示已取消,初步怀疑是前端问题
+//    这里很奇怪,我的方法返回的status是完全正确的,但是前端无论status是1,还是6,都显示已取消,初步怀疑是前端问题
     @Override
     public PageResult pageQuery(OrdersPageQueryDTO ordersPageQueryDTO) {
         ordersPageQueryDTO.setUserId(BaseContext.getCurrentId());
