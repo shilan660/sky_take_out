@@ -1,6 +1,5 @@
 package com.sky.service.impl;
 
-import com.sky.entity.Orders;
 import com.sky.mapper.ReportMapper;
 import com.sky.service.ReportService;
 import com.sky.service.WorkspaceService;
@@ -32,74 +31,74 @@ public class ReportServicelmpl implements ReportService {
     private final ReportMapper reportMapper;
     private final WorkspaceService workspaceService;
 
-    //    营业额统计
+//    营业额统计
     @Override
     public TurnoverReportVO turnoverStatistics(LocalDate begin, LocalDate end) {
         TurnoverReportVO turnoverReportVO = new TurnoverReportVO();
         List<LocalDate> dateList = new ArrayList<>();
-        List<String> turnoverList = new ArrayList<>();
-//        dateList.add(begin);
-        while (!(begin.isAfter(end))) {
-            dateList.add(begin);
-            begin = begin.plusDays(1);
+        LocalDate begin_tem = begin;
+        while (!(begin_tem.isAfter(end))) {
+            dateList.add(begin_tem);
+            begin_tem = begin_tem.plusDays(1);
         }
 //        计算当天营业额
-        for (int i = 0; i < dateList.size(); i++) {
-            LocalDate date = dateList.get(i);
-//            dateList.set(i,String.valueOf(date));
-//            TODO 实现一下这个方法
-            ReportTurnoverVO reportTurnoverVO = new ReportTurnoverVO();
-            reportTurnoverVO.setDate(date);
-            reportTurnoverVO.setStatus(Orders.COMPLETED);
-            Double turnover = reportMapper.getNowTurnover(reportTurnoverVO);
-            turnoverList.add(i, turnover.toString());
-        }
-        String date = dateList.stream()
+//        TODO 换成单次查询
+//        for (int i = 0; i < dateList.size(); i++) {
+//            LocalDate date = dateList.get(i);
+//            ReportTurnoverVO reportTurnoverVO = new ReportTurnoverVO();
+//            reportTurnoverVO.setDate(date);
+//            reportTurnoverVO.setStatus(Orders.COMPLETED);
+//            Double turnover = reportMapper.getNowTurnover(reportTurnoverVO);
+//            turnoverList.add(turnover.toString());
+//        }
+
+        List<Double> turnoverList = reportMapper.getTurnover(dateList);
+
+        turnoverReportVO.setTurnoverList(
+                turnoverList.stream()
+                        .map(Object::toString)
+                        .collect(Collectors.joining(","))
+        );
+        turnoverReportVO.setDateList(dateList.stream()
                 .map(LocalDate::toString)
-                .collect(Collectors.joining(","));
-        turnoverReportVO.setTurnoverList(String.join(",", turnoverList));
-        turnoverReportVO.setDateList(date);
+                .collect(Collectors.joining(",")));
 
         return turnoverReportVO;
     }
 
-    //    用户统计
+//    用户统计
     @Override
     public UserReportVO userStatistics(LocalDate begin, LocalDate end) {
         UserReportVO userReportVO = new UserReportVO();
         List<LocalDate> dateList = new ArrayList<>();
         List<String> totalUserList = new ArrayList<>();
-        List<String> newUserList = new ArrayList<>();
 
-        while (!(begin.isAfter(end))) {
-            dateList.add(begin);
-            begin = begin.plusDays(1);
+        LocalDate begin_tem = begin;
+        while (!(begin_tem.isAfter(end))) {
+            dateList.add(begin_tem);
+            begin_tem = begin_tem.plusDays(1);
         }
 //        先获取用户总量
-//        TODO 这里可以换成动态sql,这样就不需要维护总用户数量了,直接用一个map存放
-        Integer totalUser = 0;
-        for (int i = 0; i < dateList.size(); i++) {
-            LocalDate date = dateList.get(i);
-//            获取当天增加用户数量
-            Map<String, Object> map = new HashMap<>();
-            map.put("begin", date.atStartOfDay());
-            map.put("end", date.plusDays(1).atStartOfDay());
-            Integer newUser = reportMapper.getNewUser(map);
-            totalUser += newUser;
-            totalUserList.add(i, totalUser.toString());
-            newUserList.add(i, newUser.toString());
+
+//        TODO 换成单次查询 , 获取每天新增用户
+        Integer totalUser = reportMapper.getTotalUser(begin);
+        List<Integer> newUserList = reportMapper.getUserNum(dateList);
+        for (Integer i : newUserList) {
+            totalUser += i;
+            totalUserList.add(totalUser.toString());
         }
+
         userReportVO.setDateList(
                 dateList.stream()
                         .map(LocalDate::toString)
                         .collect(Collectors.joining(","))
         );
         userReportVO.setTotalUserList(
-                totalUserList.stream()
-                        .collect(Collectors.joining(","))
+                String.join(",", totalUserList)
         );
         userReportVO.setNewUserList(
                 newUserList.stream()
+                        .map(String::valueOf)
                         .collect(Collectors.joining(","))
         );
         return userReportVO;
@@ -109,36 +108,33 @@ public class ReportServicelmpl implements ReportService {
     //    订单统计
     @Override
     public OrderReportVO orderStatistics(LocalDate begin, LocalDate end) {
-
-//        TODO 需要优化为在sql中count
         OrderReportVO orderReportVO = new OrderReportVO();
         List<LocalDate> dateList = new ArrayList<>();
-        List<Orders> orderDayList = new ArrayList<>();
         List<String> orderCountList = new ArrayList<>();
         List<String> validOrderCountList = new ArrayList<>();
+//        获取订单总数
         Integer totalOrderCount = 0;
         Integer validOrderCount = 0;
         Double orderCompletionRate = 0.0;
 
+        LocalDate beginDay = begin;
+        while (!(beginDay.isAfter(end))) {
+            dateList.add(beginDay);
+            beginDay = beginDay.plusDays(1);
+        }
+        List<OrderCheckVO> orderCheckVOList = reportMapper.getOrderNumList(
+                dateList
+        );
+        for (int i = 0; i < orderCheckVOList.size(); i++) {
+            OrderCheckVO orderCheckVO = orderCheckVOList.get(i);
+            Integer orderNum = orderCheckVO.getOrderNum();
+            Integer validOrderNum = orderCheckVO.getValidOrderNum();
+            orderCountList.add(orderNum.toString());
+            validOrderCountList.add(validOrderNum.toString());
+            totalOrderCount += orderNum;
+            validOrderCount += validOrderNum;
+        }
 
-        while (!(begin.isAfter(end))) {
-            dateList.add(begin);
-            begin = begin.plusDays(1);
-        }
-        for (int i = 0; i < dateList.size(); i++) {
-            LocalDate date = dateList.get(i);
-//            直接用sql获取当天订单数和有效订单数
-            Map<String, Object> map = new HashMap<>();
-            map.put("begin", date.atStartOfDay());
-            map.put("end", date.plusDays(1).atStartOfDay());
-            Integer todayOrder = reportMapper.getTodayAllOrder(map);
-            Integer todayValidOrder = reportMapper.getTodayValidOrder(map);
-//            计算订单总数
-            totalOrderCount += todayOrder;
-            validOrderCount += todayValidOrder;
-            orderCountList.add(todayOrder.toString());
-            validOrderCountList.add(todayValidOrder.toString());
-        }
 //            计算订单完成率
         if (totalOrderCount == 0) {
             orderCompletionRate = 0.0;
@@ -146,166 +142,134 @@ public class ReportServicelmpl implements ReportService {
             orderCompletionRate = (double) validOrderCount / totalOrderCount;
         }
 
-        orderReportVO.setDateList(
-                dateList.stream()
+        return orderReportVO.builder()
+                .dateList(dateList.stream()
                         .map(LocalDate::toString)
                         .collect(Collectors.joining(","))
-        );
-        orderReportVO.setOrderCountList(
-                orderCountList.stream()
+                )
+                .orderCountList(orderCountList.stream()
                         .collect(Collectors.joining(","))
-        );
-        orderReportVO.setValidOrderCountList(
-                validOrderCountList.stream()
+                )
+                .validOrderCountList(validOrderCountList.stream()
                         .collect(Collectors.joining(","))
-        );
-        orderReportVO.setTotalOrderCount(totalOrderCount);
-        orderReportVO.setValidOrderCount(validOrderCount);
-        orderReportVO.setOrderCompletionRate(orderCompletionRate);
-
-        return orderReportVO;
+                )
+                .totalOrderCount(totalOrderCount)
+                .validOrderCount(validOrderCount)
+                .orderCompletionRate(orderCompletionRate)
+                .build();
     }
 
     //    销量排名Top10
     @Override
     public SalesTop10ReportVO salesStatistics(LocalDate begin, LocalDate end) {
-        SalesTop10ReportVO salesTop10ReportVO = new SalesTop10ReportVO();
-        List<LocalDate> dateList = new ArrayList<>();
-        List<String> nameList = new ArrayList<>();
-        List<String> numberList = new ArrayList<>();
-        Map<String, Integer> salesMap = new HashMap<>();
-        while (!(begin.isAfter(end))) {
-            dateList.add(begin);
-            begin = begin.plusDays(1);
-        }
-        for (int i = 0; i < dateList.size(); i++) {
-            LocalDate date = dateList.get(i);
-//            查询当天所有商品的销量
-//            先记录所有商品的销量,遍历完成之后再取出销量前十
-            Map<String, Object> map_temp = new HashMap<>();
-            map_temp.put("begin", date.atStartOfDay());
-            map_temp.put("end", date.plusDays(1).atStartOfDay());
-            List<Map<String, Object>> salesTop10ReportVO_temp = reportMapper.getSales(map_temp);
-            salesTop10ReportVO_temp.forEach((map) -> {
-                String name = (String) map.get("name");
-                Integer number = ((Number) map.get("number")).intValue();
-                if (!salesMap.containsKey(name)) {
-                    salesMap.put(name, number);
-                } else {
-                    salesMap.put(name, salesMap.get(name) + number);
-                }
-            });
-        }
-        //取出销量前十
-        List<Map.Entry<String, Integer>> salesMapTop10 = salesMap.entrySet().stream()
-                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
-                .limit(10)
-                .collect(Collectors.toList());
+        SalesTop10ReportVO vo = new SalesTop10ReportVO();
 
-        for (Map.Entry<String, Integer> entry : salesMapTop10) {
-            nameList.add(entry.getKey());
-            numberList.add(entry.getValue().toString());
+        List<String> salesTop10Name = reportMapper.getSalesName(begin, end);
+        if (salesTop10Name == null || salesTop10Name.isEmpty()) {
+            vo.setNameList("");
+            vo.setNumberList("");
+            return vo;
         }
-        salesTop10ReportVO.setNameList(
-                nameList.stream()
-                        .collect(Collectors.joining(","))
+
+        List<SalesCheckVO> salesTop10Number = reportMapper.getSales(
+                begin.atStartOfDay(),
+                end.plusDays(1).atStartOfDay(),
+                salesTop10Name
         );
-        salesTop10ReportVO.setNumberList(
-                numberList.stream()
-                        .collect(Collectors.joining(","))
-        );
-        return salesTop10ReportVO;
+
+        Map<String, Integer> salesMap = new HashMap<>();
+        for (SalesCheckVO item : salesTop10Number) {
+            salesMap.put(item.getName(), item.getNumber());
+        }
+
+        List<String> numberList = new ArrayList<>();
+        for (String name : salesTop10Name) {
+            numberList.add(String.valueOf(salesMap.getOrDefault(name, 0)));
+        }
+
+        vo.setNameList(String.join(",", salesTop10Name));
+        vo.setNumberList(String.join(",", numberList));
+        return vo;
     }
 
-    //    获取营业数据报表
     @Override
     public void exportBusinessData(HttpServletResponse response) {
-        try {
-            LocalDateTime begin = LocalDateTime.now().minusDays(30);
-            LocalDateTime end = LocalDateTime.now();
-            BusinessDataVO businessDataVO = workspaceService.getBusinessData(
-                    begin,
-                    end
-            );
-            InputStream inputStream = this.getClass().getClassLoader()
-                    .getResourceAsStream("template/运营数据报表模板.xlsx");
+        LocalDateTime begin = LocalDateTime.now().minusDays(30);
+        LocalDateTime end = LocalDateTime.now();
 
-            Workbook workbook = new XSSFWorkbook(inputStream);
+        try (
+                InputStream inputStream = this.getClass().getClassLoader()
+                        .getResourceAsStream("template/运营数据报表模板.xlsx");
+                Workbook workbook = new XSSFWorkbook(inputStream);
+                ServletOutputStream outputStream = response.getOutputStream()
+        ) {
+            response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            response.setHeader("Content-Disposition", "attachment;filename=%E8%BF%90%E8%90%A5%E6%95%B0%E6%8D%AE%E6%8A%A5%E8%A1%A8.xlsx");
+
+            BusinessDataVO businessDataVO = workspaceService.getBusinessData(begin, end);
+
             Sheet sheet = workbook.getSheetAt(0);
-            // 填充数据
-//            第四行
-            Row row_4 = sheet.getRow(3);
-            Cell cell_4_2 = row_4.getCell(2);
-            cell_4_2.setCellValue(businessDataVO.getTurnover());
-            Cell cell_4_4 = row_4.getCell(4);
-            cell_4_4.setCellValue(businessDataVO.getOrderCompletionRate());
-            Cell cell_4_6 = row_4.getCell(6);
-            cell_4_6.setCellValue(businessDataVO.getNewUsers());
-            Row row_5 = sheet.getRow(4);
-            Cell cell_5_2 = row_5.getCell(2);
-            cell_5_2.setCellValue(businessDataVO.getValidOrderCount());
-            Cell cell_5_4 = row_5.getCell(4);
-            cell_5_4.setCellValue(businessDataVO.getUnitPrice());
+
+            Row row4 = sheet.getRow(3);
+            row4.getCell(2).setCellValue(businessDataVO.getTurnover());
+            row4.getCell(4).setCellValue(businessDataVO.getOrderCompletionRate());
+            row4.getCell(6).setCellValue(businessDataVO.getNewUsers());
+
+            Row row5 = sheet.getRow(4);
+            row5.getCell(2).setCellValue(businessDataVO.getValidOrderCount());
+            row5.getCell(4).setCellValue(businessDataVO.getUnitPrice());
 
             List<LocalDate> dateList = new ArrayList<>();
-            while (!(begin.isAfter(end))) {
-                dateList.add(begin.toLocalDate());
-                begin = begin.plusDays(1);
+            LocalDateTime temp = begin;
+            while (!temp.isAfter(end)) {
+                dateList.add(temp.toLocalDate());
+                temp = temp.plusDays(1);
             }
+
             for (int i = 0; i < dateList.size(); i++) {
                 LocalDate date = dateList.get(i);
-                BusinessDataVO businessDataVO_temp = workspaceService.getBusinessData(
+                BusinessDataVO dailyData = workspaceService.getBusinessData(
                         date.atStartOfDay(),
                         date.plusDays(1).atStartOfDay()
                 );
-//                获取行
 
                 Row row = sheet.getRow(7 + i);
                 if (row == null) {
                     row = sheet.createRow(7 + i);
                 }
-                Cell cell = row.getCell(1);
-                if (cell == null) {
-                    cell = row.createCell(1);
-                }
-                cell.setCellValue(date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
-                cell = row.getCell(2);
-                if (cell == null) {
-                    cell = row.createCell(2);
-                }
-                cell.setCellValue(businessDataVO_temp.getTurnover());
-                cell = row.getCell(3);
-                if (cell == null) {
-                    cell = row.createCell(3);
-                }
 
-                cell.setCellValue(businessDataVO_temp.getValidOrderCount());
+                Cell cell = row.getCell(1);
+                if (cell == null) cell = row.createCell(1);
+                cell.setCellValue(date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+
+                cell = row.getCell(2);
+                if (cell == null) cell = row.createCell(2);
+                cell.setCellValue(dailyData.getTurnover());
+
+                cell = row.getCell(3);
+                if (cell == null) cell = row.createCell(3);
+                cell.setCellValue(dailyData.getValidOrderCount());
+
                 cell = row.getCell(4);
-                if (cell == null) {
-                    cell = row.createCell(4);
-                }
-                cell.setCellValue(businessDataVO_temp.getOrderCompletionRate());
+                if (cell == null) cell = row.createCell(4);
+                cell.setCellValue(dailyData.getOrderCompletionRate());
+
                 cell = row.getCell(5);
-                if (cell == null) {
-                    cell = row.createCell(5);
-                }
-                cell.setCellValue(businessDataVO_temp.getUnitPrice());
+                if (cell == null) cell = row.createCell(5);
+                cell.setCellValue(dailyData.getUnitPrice());
+
                 cell = row.getCell(6);
-                if (cell == null) {
-                    cell = row.createCell(6);
-                }
-                cell.setCellValue(businessDataVO_temp.getNewUsers());
+                if (cell == null) cell = row.createCell(6);
+                cell.setCellValue(dailyData.getNewUsers());
             }
-            ServletOutputStream outputStream = response.getOutputStream();
 
             workbook.write(outputStream);
-
             outputStream.flush();
-            workbook.close();
-        }
-        catch (IOException e) {
+        } catch (IOException e) {
             e.printStackTrace();
         }
-
     }
+
+
+
 }

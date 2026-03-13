@@ -11,15 +11,6 @@ import com.sky.enumeration.OperationType;
 
 @Mapper
 public interface EmployeeMapper {
-
-    /**
-     * 根据用户名查询员工
-     * @param username
-     * @return
-     */
-    @Select("select * from employee where username = #{username}")
-    Employee getByUsername(String username);
-
     /**
      * 新增员工
      * @param employee
@@ -29,10 +20,7 @@ public interface EmployeeMapper {
     @AutoFill(value = OperationType.INSERT)
     void insert(Employee employee);
 
-    /**
-     * 分页查询员工
-     * @param employeePageQueryDTO
-     */
+//    分页查询员工
     Page<Employee> pageQuery(EmployeePageQueryDTO employeePageQueryDTO);
 
         //更新员工信息
@@ -47,4 +35,6 @@ public interface EmployeeMapper {
      */
     @Select("select * from employee where id = #{id}")
     Employee selectById(Long id);
+//    查询员工信息
+    Employee getUserMessage(Employee employee);
 }

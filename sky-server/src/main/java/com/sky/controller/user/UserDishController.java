@@ -5,7 +5,7 @@ import com.sky.entity.Dish;
 import com.sky.result.Result;
 import com.sky.service.DishService;
 import com.sky.vo.DishVO;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,13 +15,12 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/user/dish")
 public class UserDishController {
-    @Autowired
-    private DishService dishService;
+    private final DishService dishService;
+    private final RedisTemplate<String, Object> redisTemplate;
 
-    @Autowired
-    private RedisTemplate<String, Object> redisTemplate;
 //    根据分类id查询菜品
     @GetMapping("/list")
     public Result<List<DishVO>> getDishListByCategoryId(@RequestParam String categoryId) {
@@ -31,6 +30,7 @@ public class UserDishController {
 //        List<DishVO> dishList = dishService.list(dish);
 //        return Result.success(dishList);
 
+//        先看redis里有没有,没有就从数据库中查询
         String key = "dish_" + categoryId;
         List<DishVO> dishVOList= (List<DishVO>) redisTemplate.opsForValue().get(key);
 //    List<DishVO> dishVOList = dishService.list(Long.valueOf(categoryId));

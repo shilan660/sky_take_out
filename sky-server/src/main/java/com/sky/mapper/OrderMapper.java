@@ -4,10 +4,11 @@ import com.github.pagehelper.Page;
 import com.sky.dto.OrdersPageQueryDTO;
 import com.sky.entity.OrderDetail;
 import com.sky.entity.Orders;
+import com.sky.entity.ShoppingCart;
 import com.sky.vo.OrderDetailVO;
+import com.sky.vo.OrderPageQueryVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
-import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -21,7 +22,7 @@ public interface OrderMapper {
 //    插入商品详情
     void detailOrderInsert(OrderDetail orderDetail);
 
-//    TODO 有时间可以优化为传入Orders对象,然后根据对象内传入条件查询订单,这里先不做修改
+    void insertForBatch(List<ShoppingCart> shoppingCart);
 //    根据订单号查询订单
     @Select("select * from orders where number = #{orderNumber}")
     Orders getByNumber(String orderNumber);
@@ -37,19 +38,16 @@ public interface OrderMapper {
     Page<OrderDetailVO> pageQuery(OrdersPageQueryDTO ordersPageQueryDTO);
 
 //    根据订单号获取订单详细信息
-    @Select("select * from order_detail where order_id = #{orderNumber}")
-    List<OrderDetail> getOrderDetailList(Long orderNumber);
-
-//    更新订单状态
-    @Update("update orders set status = #{status} where id = #{id}")
-    void updateStatus(Long id , String status);
+    @Select("select * from order_detail where order_id = #{orderId}")
+    List<OrderDetail> getOrderDetailList(Long orderId);
 
 //    管理员端订单搜索(订单分页查询)
-    Page<Orders> conditionSearch(OrdersPageQueryDTO ordersPageQueryDTO);
+    Page<OrderPageQueryVO> conditionSearch(OrdersPageQueryDTO ordersPageQueryDTO);
 
 //    各个状态的订单数量统计(改为用map)
     Integer statistics(Map<String,Object> map);
 
+//    TODO 有需要可以优化为传入Orders对象,然后根据对象内传入条件查询订单,这里先不做修改
 //    查找超时订单
     @Select("select * from orders where status = #{status} and order_time <= #{timeoutTime}")
     List<Orders> getTimeoutOrders(Integer status, LocalDateTime timeoutTime);
@@ -61,4 +59,8 @@ public interface OrderMapper {
 //    计算各种东西
     Integer countByMap(Map<String,Object> map);
     Double sumByMap(Map<String,Object> map);
+
+//    查找订单内菜品
+    @Select("select name from order_detail where order_id = #{Id}")
+    List<String> getOrderDishList(Long Id);
 }

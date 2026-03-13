@@ -21,8 +21,7 @@ import org.springframework.web.bind.annotation.*;
 public class OrderController {
     private final OrderService orderService;
 
-
-    //    用户下单
+//    用户下单
     @PostMapping("/submit")
     public Result<OrderSubmitVO> submit(@RequestBody OrdersSubmitDTO orderSubmitDTO) {
         try {
@@ -33,8 +32,6 @@ public class OrderController {
         catch (Exception e) {
             return Result.error(e.getMessage());
         }
-
-
     }
 
     //    微信支付
@@ -53,8 +50,7 @@ public class OrderController {
         return Result.success(pageResult);
     }
 
-    //    查询订单详情
-//    TODO 完善接口返回信息
+//    查询订单详情
     @GetMapping("/orderDetail/{id}")
     public Result<OrderDetailVO> getOrderDetailList(@PathVariable Long id) {
         OrderDetailVO orderDetailVO = orderService.getOrderDetail(id);

@@ -32,6 +32,7 @@ public class ShoppingCartServicelmpl implements ShoppingCartService {
         Long userId = BaseContext.getCurrentId();
         shoppingCart.setUserId(userId);
         List<ShoppingCart> list = shoppingCartMapper.getShoppingCart(shoppingCart);
+//        购物车中已有同名商品
         if (list != null && list.size() > 0) {
             ShoppingCart cart = list.get(0);
             cart.setNumber(cart.getNumber() + 1);
@@ -83,8 +84,6 @@ public class ShoppingCartServicelmpl implements ShoppingCartService {
                 shoppingCartMapper.sub(cart);
             }
         }
-
-
     }
 
 //    清空购物车

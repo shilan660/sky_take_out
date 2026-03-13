@@ -22,4 +22,13 @@
             </set>
             where id = #{id}
         </update>
+
+<!--    查询员工信息-->
+        <select id="getUserMessage" resultType="com.sky.entity.Employee">
+            select * from employee
+            <where>
+                <if test="id != null">id = #{id}</if>
+                <if test="username != null">and username = #{username}</if>
+            </where>
+        </select>
 </mapper>

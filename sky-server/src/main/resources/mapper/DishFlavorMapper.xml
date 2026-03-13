@@ -18,4 +18,9 @@
         FROM dish_flavor
         WHERE dish_id = #{dishId}
     </select>
+
+    <!-- 删除菜品口味 -->
+    <delete id="deleteFlavors" parameterType="java.lang.Long">
+        delete from dish_flavor where dish_id = #{id}
+    </delete>
 </mapper>

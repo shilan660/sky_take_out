@@ -12,9 +12,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -71,14 +74,21 @@ public class WorkspaceServiceImpl implements WorkspaceService {
         }
 
         //新增用户数
-        Integer newUsers = reportMapper.getNewUser(map);
+        List<LocalDate> dateList = new ArrayList<>();
+        LocalDate begin_tem = begin.toLocalDate();
+        while (!(begin_tem.isAfter(end.toLocalDate()))) {
+            dateList.add(begin_tem);
+            begin_tem = begin_tem.plusDays(1);
+        }
+        List<Integer> newUsers = reportMapper.getUserNum(dateList);
+        Integer newUsersCount = newUsers.get(0);
 
         return BusinessDataVO.builder()
                 .turnover(turnover)
                 .validOrderCount(validOrderCount)
                 .orderCompletionRate(orderCompletionRate)
                 .unitPrice(unitPrice)
-                .newUsers(newUsers)
+                .newUsers(newUsersCount)
                 .build();
     }
 

@@ -11,10 +11,10 @@ public interface OrderService {
 //    用户下单
      OrderSubmitVO submit(OrdersSubmitDTO ordersSubmitDTO);
 
-//订单支付
+//   订单支付
      OrderPaymentVO payment(OrdersPaymentDTO ordersPaymentDTO) throws Exception;
 
-//支付成功,修改订单状态
+//   支付成功,修改订单状态
      void paySuccess(String outTradeNo);
 
 //     用户查询订单历史记录

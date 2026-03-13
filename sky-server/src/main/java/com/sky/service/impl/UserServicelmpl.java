@@ -7,7 +7,7 @@ import com.sky.mapper.UserMapper;
 import com.sky.properties.WeChatProperties;
 import com.sky.service.UserService;
 import com.sky.utils.HttpClientUtil;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -15,13 +15,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Service
-
+@RequiredArgsConstructor
 public class UserServicelmpl implements UserService {
-    @Autowired
-    private UserMapper userMapper;
-
-    @Autowired
-    private WeChatProperties weChatProperties;
+    private final UserMapper userMapper;
+    private final WeChatProperties weChatProperties;
 //    微信服务端口地址
     public static final String WX_LOGIN_URL = "https://api.weixin.qq.com/sns/jscode2session";
 
@@ -39,7 +36,7 @@ public class UserServicelmpl implements UserService {
             userMapper.insert(newuser);
             return newuser;
         }
-//       TODO 这里需要获取用户信息(username等),需要定义新接口保存前端返回信息,前端需要在获取信息之后调用接口,实现保存用户信息的操作
+//       这里需要获取用户信息(username等),需要定义新接口保存前端返回信息,前端需要在获取信息之后调用接口,实现保存用户信息的操作,现在获取不到,先搁置
         return user;
     }
 

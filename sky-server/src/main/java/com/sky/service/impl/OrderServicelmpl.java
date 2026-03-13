@@ -15,10 +15,7 @@ import com.sky.mapper.ShoppingCartMapper;
 import com.sky.mapper.UserMapper;
 import com.sky.result.PageResult;
 import com.sky.service.OrderService;
-import com.sky.vo.OrderDetailVO;
-import com.sky.vo.OrderPaymentVO;
-import com.sky.vo.OrderStatisticsVO;
-import com.sky.vo.OrderSubmitVO;
+import com.sky.vo.*;
 import com.sky.websocket.WebSocketServer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
@@ -31,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -47,6 +45,8 @@ public class OrderServicelmpl implements OrderService {
     @Value("${sky.baidu.ak}")
     private String baiduAk;
 
+
+//    用户端
 //    获取经纬度
 
     private Point_distance getPointByAddress(String address) {
@@ -71,7 +71,7 @@ public class OrderServicelmpl implements OrderService {
         return new Point_distance((int) (lng * 1E6), (int) (lat * 1E6));
     }
 
-    //计算距离
+//计算距离
     private double getDistance(Point_distance p1, Point_distance p2) {
         double lat1 = Math.toRadians(p1.getLat());
         double lat2 = Math.toRadians(p2.getLat());
@@ -85,7 +85,7 @@ public class OrderServicelmpl implements OrderService {
     }
 
 
-    //    用户下单
+//    用户下单
     @Override
     public OrderSubmitVO submit(OrdersSubmitDTO ordersSubmitDTO) {
         Long userId = BaseContext.getCurrentId();
@@ -114,10 +114,13 @@ public class OrderServicelmpl implements OrderService {
         orders.setNumber(String.valueOf(System.currentTimeMillis()));
         orders.setStatus(Orders.PENDING_PAYMENT);
         orders.setUserId(userId);
+        orders.setUserName(userMapper.selectById(String.valueOf(userId)).getName());
         orders.setOrderTime(LocalDateTime.now());
         orders.setPayStatus(Orders.UN_PAID);
         orders.setPhone(addressBook.getPhone());
         orders.setConsignee(addressBook.getConsignee());
+        orders.setAddress(stress);
+//        TODO username
 
         orderMapper.mainOrderInsert(orders);
         OrderSubmitVO orderSubmitVO = new OrderSubmitVO();
@@ -131,17 +134,21 @@ public class OrderServicelmpl implements OrderService {
         shoppingCartSend.setUserId(userId);
         List<ShoppingCart> shoppingCart = shoppingCartMapper.getShoppingCart(shoppingCartSend);
 //       这里可以升级一下代码,改成xml文件里面遍历,外面用批量插入,现在先不做修改,有需求时可以自行修改
-        for (ShoppingCart cart : shoppingCart) {
-            BeanUtils.copyProperties(cart, orderDetail);
-            orderDetail.setOrderId(orders.getId());
-            orderMapper.detailOrderInsert(orderDetail);
-        }
+//        这里为什么要用shoppingcart
+        orderMapper.insertForBatch(shoppingCart);
+
+//        for (ShoppingCart cart : shoppingCart) {
+//            BeanUtils.copyProperties(cart, orderDetail);
+//            orderDetail.setOrderId(orders.getId());
+//            orderMapper.detailOrderInsert(orderDetail);
+//        }
         return orderSubmitVO;
     }
 
+//    微信支付
     @Override
     public OrderPaymentVO payment(OrdersPaymentDTO ordersPaymentDTO) throws Exception {
-        // 当前登录用户id
+// 当前登录用户id
         Long userId = BaseContext.getCurrentId();
         User user = userMapper.selectByOpenid(String.valueOf(userId));
 
@@ -163,7 +170,7 @@ public class OrderServicelmpl implements OrderService {
         return vo;
     }
 
-    //    支付成功，修改订单状态
+//    支付成功，修改订单状态
     @Override
     public void paySuccess(String outTradeNo) {
 
@@ -177,6 +184,12 @@ public class OrderServicelmpl implements OrderService {
                 .payStatus(Orders.PAID)
                 .checkoutTime(LocalDateTime.now())
                 .build();
+
+//      支付成功清空购物车
+        ShoppingCart shoppingCart = new ShoppingCart();
+        shoppingCart.setUserId(BaseContext.getCurrentId());
+        shoppingCartMapper.cleanAllGoods(shoppingCart);
+
 //        向管理端发送消息
         Map map = new HashMap();
         map.put("type", 1); // 1表示有新订单,2表示客户催单
@@ -186,7 +199,7 @@ public class OrderServicelmpl implements OrderService {
         orderMapper.update(orders);
     }
 
-    //    用户查询历史订单信息
+//    用户查询历史订单信息
 //    TODO 这里很奇怪,我的方法返回的status是完全正确的,但是前端无论status是1,还是6,都显示已取消,初步怀疑是前端问题
     @Override
     public PageResult pageQuery(OrdersPageQueryDTO ordersPageQueryDTO) {
@@ -203,7 +216,7 @@ public class OrderServicelmpl implements OrderService {
         return new PageResult(page.getTotal(), page.getResult());
     }
 
-    //    查询订单详情
+//    查询订单详情
     @Override
     public OrderDetailVO getOrderDetail(Long id) {
         Orders orders = orderMapper.getById(id);
@@ -216,17 +229,17 @@ public class OrderServicelmpl implements OrderService {
         return orderDetailVO;
     }
 
-    //    取消订单
+//    用户取消订单
     @Override
     public void cancel(Long id) {
         Integer status = Orders.CANCELLED;
-        orderMapper.updateStatus(id, String.valueOf(status));
+        orderMapper.update(Orders.builder().id(id).status(status).build());
     }
 
-    //    再来一单
+//    再来一单
     @Override
     public void repetition(Long id) {
-//        购物车中查询订单详情,把订单内物品放回购物车]
+//        购物车中查询订单详情,把订单内物品放回购物车
         List<OrderDetail> orderDetailList = orderMapper.getOrderDetailList(id);
         List<ShoppingCart> shoppingCartList = new ArrayList<>();
         for (OrderDetail orderDetail : orderDetailList) {
@@ -239,18 +252,39 @@ public class OrderServicelmpl implements OrderService {
         shoppingCartMapper.insertBatch(shoppingCartList);
     }
 
-    //     管理员端订单搜索(订单分页查询)
+//    用户催单
+    @Override
+    public void reminder(Long id) {
+//        获取订单号
+        Orders orders = orderMapper.getById(id);
+        if (orders == null) {
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+        Map map = new HashMap();
+        map.put("type",2); // 1表示有新订单,2表示客户催单
+        map.put("orderId",orders.getNumber());
+        map.put("content","客户催单:"+orders.getNumber());
+        webSocketServer.sendToAllClient(JSONObject.toJSONString(map));
+    }
+
+//    管理端
+//     管理员端订单搜索(订单分页查询)
     @Override
     public PageResult conditionSearch(OrdersPageQueryDTO ordersPageQueryDTO) {
+//        这里有的地方返回null是正常现象
         PageHelper.startPage(ordersPageQueryDTO.getPage(), ordersPageQueryDTO.getPageSize());
         ordersPageQueryDTO.setUserId(BaseContext.getCurrentId());
-        Page<Orders> page = orderMapper.conditionSearch(ordersPageQueryDTO);
-
-
+        Page<OrderPageQueryVO> page = orderMapper.conditionSearch(ordersPageQueryDTO);
+        for  (OrderPageQueryVO orderPageQueryVO : page) {
+            orderPageQueryVO.setOrderDishes(orderMapper.getOrderDishList(orderPageQueryVO.getId())
+                    .stream()
+                    .collect(Collectors.joining(","))
+            );
+        }
         return new PageResult(page.getTotal(), page.getResult());
     }
 
-    //     各个状态的订单数量统计
+//     各个状态的订单数量统计
     @Override
     public OrderStatisticsVO statistics() {
         OrderStatisticsVO orderStatisticsVO = new OrderStatisticsVO();
@@ -267,67 +301,56 @@ public class OrderServicelmpl implements OrderService {
         return orderStatisticsVO;
     }
 
-    //    接单
+//    接单
     @Override
     public void confirm(OrdersConfirmDTO ordersConfirmDTO) {
-        Orders orders = new Orders();
-        orders.setStatus(Orders.CONFIRMED);
-        orders.setId(Long.valueOf(ordersConfirmDTO.getId()));
-        orderMapper.update(orders);
+        orderMapper.update(Orders.builder()
+                .id(ordersConfirmDTO.getId())
+                .status(Orders.CONFIRMED)
+                .build());
     }
 
-    //    拒单
+//    拒单
     @Override
     public void rejection(OrdersRejectionDTO ordersRejectionDTO) {
-        Orders orders = new Orders();
-        orders.setId(Long.valueOf(ordersRejectionDTO.getId()));
-        orders.setRejectionReason(ordersRejectionDTO.getRejectionReason());
-        orders.setStatus(Orders.CANCELLED);
-        orderMapper.update(orders);
+        orderMapper.update(Orders.builder()
+                .id(ordersRejectionDTO.getId())
+                .rejectionReason(ordersRejectionDTO.getRejectionReason())
+                .status(Orders.CANCELLED)
+                .build());
     }
 
-    //    管理端取消订单
+//    管理端取消订单
     @Override
     public void adminCancel(OrdersCancelDTO ordersCancelDTO) {
-        Orders orders = new Orders();
-        orders.setId(Long.valueOf(ordersCancelDTO.getId()));
-        orders.setStatus(Orders.CANCELLED);
-        orders.setCancelReason(ordersCancelDTO.getCancelReason());
-        orders.setCancelTime(LocalDateTime.now());
-        orderMapper.update(orders);
+        orderMapper.update(Orders.builder()
+                .id(Long.valueOf(ordersCancelDTO.getId()))
+                .status(Orders.CANCELLED)
+                .cancelReason(ordersCancelDTO.getCancelReason())
+                .cancelTime(LocalDateTime.now())
+                .build()
+        );
     }
 
-    //    派送订单
+//    派送订单
     @Override
     public void delivery(Long id) {
-        Orders orders = new Orders();
-        orders.setId(id);
-        orders.setStatus(Orders.DELIVERY_IN_PROGRESS);
-        orders.setDeliveryTime(LocalDateTime.now());
-        orderMapper.update(orders);
+        orderMapper.update(Orders.builder()
+                .id(id)
+                .status(Orders.DELIVERY_IN_PROGRESS)
+                .deliveryTime(LocalDateTime.now())
+                .build());
     }
 
-    //    完成订单
+//    完成订单
     @Override
     public void complete(Long id) {
-        Orders orders = new Orders();
-        orders.setId(id);
-        orders.setStatus(Orders.COMPLETED);
-        orderMapper.update(orders);
+        orderMapper.update(Orders.builder()
+                .id(id)
+                .status(Orders.COMPLETED)
+                .deliveryTime(LocalDateTime.now())
+                .build());
     }
 
-    //    用户催单
-    @Override
-    public void reminder(Long id) {
-//        获取订单号
-        Orders orders = orderMapper.getById(id);
-        if (orders == null) {
-            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
-        }
-        Map map = new HashMap();
-        map.put("type",2); // 1表示有新订单,2表示客户催单
-        map.put("orderId",orders.getNumber());
-        map.put("content","客户催单:"+orders.getNumber());
-        webSocketServer.sendToAllClient(JSONObject.toJSONString(map));
-    }
+
 }

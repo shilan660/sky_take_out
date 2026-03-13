@@ -3,14 +3,15 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
 <mapper namespace="com.sky.mapper.SetMealMapper">
   <!-- 分页查询 -->
-  <select id="pageQuery" parameterType="com.sky.dto.SetmealPageQueryDTO" resultType="com.sky.entity.Setmeal">
-    select * from setmeal
+  <select id="pageQuery" parameterType="com.sky.dto.SetmealPageQueryDTO" resultType="com.sky.vo.SetMealSeparateVO">
+    select s.* , c.name as categoryName from setmeal s
+    left join category c on s.category_id = c.id
     <where>
         <if test="name != null and name != ''">
-            and name like concat('%', #{name}, '%')
+            and s.name like concat('%', #{name}, '%')
         </if>
     </where>
-    order by create_time desc
+    order by s.create_time desc
   </select>
 
   <!-- 新增套餐以及套餐 -->
@@ -53,14 +54,21 @@
     where id = #{id}
   </update>
 
-  <!-- 根据id查询套餐 -->
+<!-- 根据id查询套餐 -->
   <select id="selectById" parameterType="java.lang.Long" resultType="com.sky.entity.Setmeal">
     select * from setmeal where id = #{id}
   </select>
 
-  <!-- 根据id查询套餐菜品 -->
+<!-- 根据id查询套餐菜品 -->
   <select id="selectMealDishById" parameterType="java.lang.Long" resultType="com.sky.entity.SetmealDish">
     select * from setmeal_dish where setmeal_id = #{id}
+  </select>
+
+<!--根据id查询套餐菜品(包含套餐信息) -->
+  <select id="selectMealDishByIdReturn" parameterType="java.lang.Long" resultType="com.sky.vo.DishItemVO">
+    select d.name as name, d.copies as copies , ds.image as image , ds.description as description  from setmeal_dish d
+    left join dish ds on d.dish_id = ds.id
+    where d.setmeal_id = #{id}
   </select>
 
 <!--  根据条件统计套餐数量 -->

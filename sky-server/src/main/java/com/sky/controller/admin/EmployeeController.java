@@ -1,94 +1,59 @@
 package com.sky.controller.admin;
 
-import com.sky.constant.JwtClaimsConstant;
+import com.sky.dto.EmployeeDTO;
 import com.sky.dto.EmployeeLoginDTO;
+import com.sky.dto.EmployeePageQueryDTO;
+import com.sky.dto.PasswordEditDTO;
 import com.sky.entity.Employee;
 import com.sky.properties.JwtProperties;
+import com.sky.result.PageResult;
 import com.sky.result.Result;
 import com.sky.service.EmployeeService;
-import com.sky.utils.JwtUtil;
 import com.sky.vo.EmployeeLoginVO;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.sky.dto.EmployeeDTO;
-
-import java.util.HashMap;
-import java.util.Map;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import com.sky.result.PageResult;
-import com.sky.dto.EmployeePageQueryDTO;
-import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.*;
 /**
  * 员工管理
  */
 @RestController
 @RequestMapping("/admin/employee")
+@RequiredArgsConstructor
 @Slf4j
 public class EmployeeController {
 
-    @Autowired
-    private EmployeeService employeeService;
-    @Autowired
-    private JwtProperties jwtProperties;
+    private final EmployeeService employeeService;
+    private final JwtProperties jwtProperties;
 
-    /**
-     * 登录
-     *
-     * @param employeeLoginDTO
-     * @return
-     */
+//    员工登录
     @PostMapping("/login")
     public Result<EmployeeLoginVO> login(@RequestBody EmployeeLoginDTO employeeLoginDTO) {
         log.info("员工登录：{}", employeeLoginDTO);
-
-        Employee employee = employeeService.login(employeeLoginDTO);
-
-        //登录成功后，生成jwt令牌
-        Map<String, Object> claims = new HashMap<>();
-        claims.put(JwtClaimsConstant.EMP_ID, employee.getId());
-        String token = JwtUtil.createJWT(
-                jwtProperties.getAdminSecretKey(),
-                jwtProperties.getAdminTtl(),
-                claims);
-
-        EmployeeLoginVO employeeLoginVO = EmployeeLoginVO.builder()
-                .id(employee.getId())
-                .userName(employee.getUsername())
-                .name(employee.getName())
-                .token(token)
-                .build();   
-
+        EmployeeLoginVO employeeLoginVO = employeeService.login(employeeLoginDTO);
         return Result.success(employeeLoginVO);
     }
 
-    /**
-     * 退出
-     *
-     * @return
-     */
+//    退出登录
     @PostMapping("/logout")
     public Result<String> logout() {
         return Result.success();
     }
 
-    /**
-     * 新增员工
-     * @param employeeDTO
-     * @return
-     */
+//    修改密码
+    @PutMapping("editPassword")
+    public Result<Void> editPassword(@RequestBody PasswordEditDTO passwordEditDTO) {
+        employeeService.editPassword(passwordEditDTO);
+        return Result.success();
+    }
+
+//    新增员工
     @PostMapping
     public Result<Employee> save(@RequestBody EmployeeDTO employeeDTO) {
         Employee employee = employeeService.save(employeeDTO);
         return Result.success(employee);
     }
     
-    // 分页查询
+//    分页查询员工
     @GetMapping("/page")
     public Result<PageResult> page(EmployeePageQueryDTO employeePageQueryDTO) {
         log.info("分页查询员工：{}", employeePageQueryDTO);
@@ -97,7 +62,7 @@ public class EmployeeController {
         
     }
 
-    // 更新员工状态
+//    更新员工状态(启用/禁用)
     @PostMapping("/status/{status}")
     public Result<Employee> updateStatus(@PathVariable Integer status, Long id) {
         log.info("更新员工状态：{}，{}", status, id);
@@ -105,13 +70,11 @@ public class EmployeeController {
         return Result.success();
     }
 
-    // 根据id查询员工
+//    根据id查询员工
     @GetMapping("/{id}")
     public Result<Employee> getById(@PathVariable Long id) {
         log.info("根据id查询员工：{}", id);
-        Employee employee = employeeService.getById(id);
-        
-
+        Employee employee = employeeService.getUserMessage(Employee.builder().id(id).build());
         if (employee == null) {
             return Result.error("员工不存在");
         }
@@ -119,10 +82,10 @@ public class EmployeeController {
         return Result.success(employee);
     }
     
-    // 编辑员工信息
+//    编辑员工信息
     @PutMapping
-    public Result<Void> update_usermessage(@RequestBody EmployeeDTO employeeDTO) {
-        employeeService.update_usermessage(employeeDTO);
+    public Result<Void> updateUserMessage(@RequestBody EmployeeDTO employeeDTO) {
+        employeeService.updateUserMessage(employeeDTO);
         return Result.success();
     }
 }

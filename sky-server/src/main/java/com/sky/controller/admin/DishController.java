@@ -8,8 +8,8 @@ import com.sky.result.PageResult;
 import com.sky.result.Result;
 import com.sky.service.DishService;
 import com.sky.vo.DishVO;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,13 +18,12 @@ import java.util.Set;
 
 @RestController
 @RequestMapping("/admin/dish")
+@RequiredArgsConstructor
 @Slf4j
 public class DishController {
-  @Autowired
-  private DishService dishService;
+  private final DishService dishService;
 
-  @Autowired
-  private RedisTemplate<String, Object> redisTemplate;
+  private final RedisTemplate<String, Object> redisTemplate;
   // 新增菜品
   @PostMapping
   public Result<String> save(@RequestBody DishDTO dishDTO) {
@@ -35,18 +34,18 @@ public class DishController {
     return Result.success("新增菜品成功");
   }
 
-  // 分页查询菜品
+// 分页查询菜品
   @GetMapping("/page")
   public Result<PageResult> page(DishPageQueryDTO dishPageQueryDTO) {
     PageResult pageResult = dishService.pageQuery(dishPageQueryDTO);
     return Result.success(pageResult);
   }
 
-  // 批量删除菜品
+// 批量删除菜品
   @DeleteMapping
   public Result<Void> delete(@RequestParam("ids") List<Long> ids) {
     dishService.delete(ids);
-    // 删除缓存
+// 删除缓存
     deleteCache("dish_*");
     return Result.success();
   }

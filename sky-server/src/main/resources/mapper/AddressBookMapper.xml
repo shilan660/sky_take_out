@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
 <mapper namespace="com.sky.mapper.AddressBookMapper">
-
+<!-- 条件查询-->
     <select id="list" parameterType="AddressBook" resultType="AddressBook">
         select * from address_book
         <where>
@@ -16,7 +16,7 @@
             </if>
         </where>
     </select>
-
+<!--修改地址-->
     <update id="update" parameterType="addressBook">
         update address_book
         <set>

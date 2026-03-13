@@ -1,43 +1,41 @@
 package com.sky.service.impl;
+
+import com.github.pagehelper.Page;
+import com.github.pagehelper.PageHelper;
+import com.sky.dto.SetmealDTO;
 import com.sky.dto.SetmealPageQueryDTO;
+import com.sky.entity.Setmeal;
+import com.sky.entity.SetmealDish;
+import com.sky.mapper.SetMealMapper;
 import com.sky.result.PageResult;
 import com.sky.service.SetMealService;
-import org.springframework.stereotype.Service;
-import com.sky.mapper.SetMealMapper;
-import org.springframework.beans.factory.annotation.Autowired;
-import com.github.pagehelper.PageHelper;
-import com.github.pagehelper.Page;
-import com.sky.entity.Setmeal;
+import com.sky.vo.DishItemVO;
 import com.sky.vo.SetMealSeparateVO;
-
-import org.apache.ibatis.annotations.Select;
-import org.springframework.beans.BeanUtils;
-import com.sky.dto.SetmealDTO;
 import com.sky.vo.SetmealVO;
-import com.sky.entity.SetmealDish;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.BeanUtils;
+import org.springframework.stereotype.Service;
+
 import java.util.List;
-import java.util.ArrayList;
 
 @Service
+@RequiredArgsConstructor
 public class SetMealServicelmpl implements SetMealService {
-  @Autowired
-  private SetMealMapper setMealMapper;  
-  
-  // 新增套餐
+  private final SetMealMapper setMealMapper;
+
+// 新增套餐
   @Override
   public void save(SetmealDTO setMealDTO) {
     Setmeal setMeal = new Setmeal();
     List<SetmealDish> setmealDishList = setMealDTO.getSetmealDishes();
     BeanUtils.copyProperties(setMealDTO, setMeal);
-    
     setMealMapper.insert(setMeal);
     // 遍历套餐菜品列表，设置套餐id
     setmealDishList.forEach(setmealDish -> setmealDish.setSetmealId((setMeal.getId())));
     setMealMapper.insertMealDish(setmealDishList);
-    // setMealDTO.setId(setMeal.getId());
   }
 
-  // 分页查询
+// 分页查询套餐
   @Override
   public PageResult pageQuery(SetmealPageQueryDTO setmealPageQueryDTO) {
     PageHelper.startPage(setmealPageQueryDTO.getPage(), setmealPageQueryDTO.getPageSize());
@@ -48,7 +46,7 @@ public class SetMealServicelmpl implements SetMealService {
     return new PageResult(page.getTotal(), page.getResult());
   }
 
-  // 删除套餐
+// 删除套餐
   @Override
   public void delete(List<Long> ids) {
     ids.forEach(id -> {
@@ -60,16 +58,16 @@ public class SetMealServicelmpl implements SetMealService {
     });
   }
 
-  // 套餐起售停售
+// 修改套餐状态(起售停售)
   @Override
   public void updateStatus(Integer status, Long id) {
-    Setmeal setMeal = new Setmeal();
-    setMeal.setId(id);
-    setMeal.setStatus(status);
-    setMealMapper.update(setMeal);
+    setMealMapper.update(Setmeal.builder()
+            .id(id)
+            .status(status)
+            .build());
   }
 
-  // 根据id查询套餐
+// 根据id查询套餐
   @Override
   public SetmealVO getById(Long id) {
     Setmeal setMeal = setMealMapper.selectById(id);
@@ -91,12 +89,19 @@ public class SetMealServicelmpl implements SetMealService {
     return setMealMapper.selectByCategoryId(categoryId);
   }
 
-  // 修改套餐
+// 根据套餐id查询包含的菜品
+  @Override
+  public List<DishItemVO> getDishItemById(Long id) {
+    return setMealMapper.selectMealDishByIdReturn(id);
+  }
+
+//  修改套餐
   @Override
   public void update(SetmealDTO setMealDTO) {
     Setmeal setmeal = new Setmeal();
     BeanUtils.copyProperties(setMealDTO, setmeal);
     setMealMapper.update(setmeal);
+//    删除套餐内的菜品
     setMealMapper.deleteMealDish(setmeal.getId());
     List<SetmealDish> setmealDishList = setMealDTO.getSetmealDishes();
     setmealDishList.forEach(setmealDish -> setmealDish.setSetmealId(setmeal.getId()));

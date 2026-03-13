@@ -12,10 +12,10 @@ public interface DishService {
   // 新增菜品
   void save(DishDTO dishDTO);
 
-  // 分页查询菜品
+// 分页查询菜品
   PageResult pageQuery(DishPageQueryDTO dishPageQueryDTO);
 
-  // 删除菜品
+// 删除菜品
   void delete(List<Long> ids);
 
   // 根据id查询菜品
