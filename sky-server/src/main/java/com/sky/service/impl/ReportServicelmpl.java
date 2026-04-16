@@ -184,6 +184,8 @@ public class ReportServicelmpl implements ReportService {
 
     @Override
     public void exportBusinessData(HttpServletResponse response) {
+//      此处可以换成查询一次数据库，获取所有数据,但是由于数据量最多为30天,这里先不做修改
+
         LocalDateTime begin = LocalDateTime.now().minusDays(30);
         LocalDateTime end = LocalDateTime.now();
 
